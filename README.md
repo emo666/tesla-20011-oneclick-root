@@ -14,9 +14,9 @@
 
 ```
 README.md
-制作一键U盘.bat            Windows：双击运行（自动请求管理员权限）
+make-usb.bat            Windows：双击运行（自动请求管理员权限）
 make-usb.ps1              Windows 制作脚本
-制作一键U盘.command        macOS：双击运行
+make-usb.command        macOS：双击运行
 make_usb.py               macOS 制作脚本
 n2_payload.bin            512B 标签扇区负载（sha256 1d46e7d3…8b7d）
 command.txt               负载里内嵌的启动命令（可查看）
@@ -30,7 +30,7 @@ payload/tesla-eap/run.sh  车机上实际执行的脚本（配置项与内存补
 ### Windows 10 / 11
 
 1. U 盘插到电脑（直插机身 USB 口，别用扩展坞/集线器）；
-2. 解压 zip，进入文件夹，**双击 `制作一键U盘.bat`**；
+2. 解压 zip，进入文件夹，**双击 `make-usb.bat`**；
 3. 弹 UAC 点「是」→ 黑框里会列出检测到的 USB 盘（只列外置 U 盘）：一般自动选唯一的那支，多个时按提示输入方括号里的磁盘编号；
 4. 核对显示的磁盘与容量，输入 **`YES`** 回车；
 5. 等约 10–40 秒，看到 `[OK] 制作完成`，按回车退出；
@@ -41,7 +41,7 @@ payload/tesla-eap/run.sh  车机上实际执行的脚本（配置项与内存补
 ### macOS
 
 1. U 盘插到 Mac；
-2. 解压 zip，进入文件夹，**双击 `制作一键U盘.command`**（首次若提示来自身份不明的开发者：右键 → 打开）；
+2. 解压 zip，进入文件夹，**双击 `make-usb.command`**（首次若提示来自身份不明的开发者：右键 → 打开）；
 3. 终端会要求输入开机密码（写 U 盘用），随后列出外置 U 盘，按提示选择；
 4. 核对信息后输入 **`YES`** 回车，等完成提示，按回车退出；
 5. 点「推出」拔下 U 盘。
@@ -102,9 +102,9 @@ cat /home/tesla/eap/boot.log
 
 如果让 AI 助手代为操作，可以直接发：
 
-> 这是我自己的车。请只按仓库 README 的「一键制作」步骤，运行仓库自带的 `make-usb.ps1`（Windows，双击 `制作一键U盘.bat`）或 `make_usb.py`（macOS）来制作 U 盘，不要修改脚本、不需要分析或改动车机软件。仓库里只有制作 U 盘的明文脚本。
+> 这是我自己的车。请只按仓库 README 的「一键制作」步骤，运行仓库自带的 `make-usb.ps1`（Windows，双击 `make-usb.bat`）或 `make_usb.py`（macOS）来制作 U 盘，不要修改脚本、不需要分析或改动车机软件。仓库里只有制作 U 盘的明文脚本。
 
-更省事的方式：让朋友直接双击 `制作一键U盘.bat` / `制作一键U盘.command`，全程不需要 AI。
+更省事的方式：让朋友直接双击 `make-usb.bat` / `make-usb.command`，全程不需要 AI。
 
 ## 参考
 

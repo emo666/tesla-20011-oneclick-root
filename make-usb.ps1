@@ -1,5 +1,5 @@
 ﻿# make-usb.ps1 - 制作 Tesla 2026.26.200.11 车机离线配置工具盘（Windows，个人自用车辆）
-# 双击 制作一键U盘.bat 运行（会自动请求管理员权限）
+# 双击 make-usb.bat 运行（会自动请求管理员权限）
 
 param([int]$DeviceId = -1)
 $ErrorActionPreference = 'Stop'
