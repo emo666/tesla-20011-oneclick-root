@@ -65,7 +65,7 @@ try {
     if ($sectorSize -ne 512) { Fail ('该 U 盘逻辑扇区 ' + $sectorSize + ' 字节，需要 512，请换一支 U 盘') }
     if ($totalBytes -lt 320MB -or $totalBytes -gt 600GB) { Fail '该盘容量不在允许范围（320MB ~ 600GB），已拒绝' }
     $totalMb = [int64][math]::Floor($totalBytes / 1MB)
-    $partMb  = [int64][math]::Min(512, [math]::Max(256, $totalMb - 128))
+    $partMb  = [int64][math]::Min([int64]512, [math]::Max([int64]256, ($totalMb - 128)))
     if (($totalMb - $partMb) -lt 64) { Fail 'U 盘容量太小，尾部无法保留未分配区' }
 
     Write-Host ''
