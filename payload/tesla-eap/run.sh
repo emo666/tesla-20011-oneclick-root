@@ -1,9 +1,9 @@
 #!/bin/sh
-# run.sh — 老固件（2026.26.200.11，N-2 扇区 root）一键脚本：
+# run.sh — 老固件（2026.26.200.11，U 盘标签扇区方式）一键配置脚本：
 #   1) libQtCarUtils / libQtCarGUI（召唤 1000m + 配置变化不自动重启）补丁，逐字节校验，不匹配跳过
 #   2) 开 EAP：VAPI_autopilot=Enhanced + FEATURE_* + 5 秒保活
 #   3) 没装 PlaidBox 就安装（车机需有网；没网跳过，下次再插 U 盘会重试）
-# 注意：本脚本由 U 盘 N-2 扇区的 REMOVE_CMD 以 root 触发；仅对 AMD/Atom 的 2026.26.200.11 校验过偏移。
+# 说明：本脚本由 U 盘标签扇区里的启动命令在车机端执行；补丁字节按 2026.26.200.11 校验，不匹配会自动跳过。
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 L=/home/tesla/eap
 LOG=$L/boot.log

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把一支 U 盘做成 2026.26.200.11（.300 以下）一键 root 盘（macOS）。
+"""制作 2026.26.200.11 车机离线配置工具盘（macOS，个人自用车辆）。
 
 用法（需要管理员权限写整盘）：
     sudo python3 make_usb.py --list             # 列出当前外置 U 盘
-    sudo python3 make_usb.py /dev/diskN         # 制作（会二次确认，输入 YES）
+    sudo python3 make_usb.py                    # 交互选择并制作（输入 YES 确认）
+    sudo python3 make_usb.py /dev/diskN         # 指定盘制作
 
-写入内容：MBR + FAT32（卷标 TESLA，留出尾部未分配区）→ 拷 payload/tesla-eap/
-          → 在整盘 N-2 扇区写 512B 触发负载（Intel Raid ISM + E:REMOVE_CMD）。
+写入内容：MBR + FAT32（卷标 TESLA，留出尾部未分配区）→ 拷 payload/tesla-eap/ 配置文件
+          → 在整盘 N-2 扇区写 512B 标签扇区（本机识别的磁盘标签格式，含目录名）。
 """
 import hashlib
 import os
@@ -81,26 +82,37 @@ def main():
     args = [a for a in sys.argv[1:] if a not in ("--yes", "-y")]
     assume_yes = len(args) != len(sys.argv[1:])
 
-    if not args or args[0] in ("--list", "-l"):
+    list_only = bool(args) and args[0] in ("--list", "-l")
+    if not args or list_only:
         lst = list_external()
         if not lst:
             print("没找到外置 U 盘。请插上 U 盘后重试。")
             return 0
-        print("当前外置 U 盘：")
-        for d in lst:
+        print("检测到外置 U 盘：")
+        for idx, d in enumerate(lst, 1):
             i = info(d["dev"]) or {}
-            print("  %-12s %6.1f GB  %s  %s" % (
-                d["dev"], d["size"] / 1e9,
+            print("  [%d] %-12s %6.1f GB  %s  %s" % (
+                idx, d["dev"], d["size"] / 1e9,
                 i.get("MediaName") or i.get("Device / Media Name") or "?",
                 "已挂载" if i.get("MountPoint") else "未挂载"))
-        print("\n用法：sudo python3 make_usb.py /dev/diskN")
-        return 0
-
-    dev = args[0]
+        if list_only:
+            print("\n用法：sudo python3 make_usb.py /dev/diskN")
+            return 0
+        if len(lst) == 1:
+            dev = lst[0]["dev"]
+            print("使用唯一的 U 盘：%s" % dev)
+        else:
+            sel = input("输入序号选择要制作的 U 盘（1-%d）：" % len(lst)).strip()
+            try:
+                dev = lst[int(sel) - 1]["dev"]
+            except Exception:
+                die("无效选择")
+    else:
+        dev = args[0]
     if not dev.startswith("/dev/disk"):
         die("参数应为整盘设备，例如 /dev/disk4（用 --list 查看）")
     if os.geteuid() != 0:
-        die("需要 root：请用  sudo python3 make_usb.py %s" % dev)
+        die("需要管理员权限：请用  sudo python3 make_usb.py %s" % dev)
 
     i = info(dev)
     if not i:
@@ -126,7 +138,7 @@ def main():
     if total_mb - part_mb < 64:
         die("U 盘容量不足，无法在尾部留出未分配区")
 
-    print("即将制作 2026.26.200.11 一键 root 盘：")
+    print("即将制作 2026.26.200.11 车机配置工具盘：")
     print("  设备      : %s" % dev)
     print("  型号/容量 : %s / %.1f GB" % (i.get("MediaName") or "?", total / 1e9))
     print("  分区      : MBR + FAT32 卷标 TESLA，%d MB（尾部保留约 %d MB 未分配给 N-2）" % (part_mb, total_mb - part_mb))

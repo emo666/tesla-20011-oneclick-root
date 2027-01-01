@@ -1,90 +1,113 @@
-# 老固件（.300 以下）一键 root U 盘 · 2026.26.200.11
+# Tesla 车机离线配置工具盘（2026.26.200.11，U 盘方式）
 
-> 适用于 `.300` 以下老固件（目标 `2026.26.200.11`）· N-2 扇区方式；不含 300.12 的 ESP32/U 盘方案（那个在 `emo666/tesla-30012-oneclick-root`）。
+个人自用车辆的车机配置/离线安装工具：把一个 U 盘做成工具盘，插到车上自动为**你自己的车机**完成
+**EAP 档位与辅助功能配置、召唤距离参数 1000m、安装开源应用商店 PlaidBox**。
 
-给 **`.300` 以下老固件（目标 2026.26.200.11）** 用的 U 盘一键包：插上 U 盘自动完成
+所有改动都只在内存里生效（bind-mount 副本 + 配置项），**不写入原厂只读分区**；重启车机即自动还原。脚本全部明文，可在 `payload/tesla-eap/run.sh` 逐行审阅，不上传任何数据。
 
-**root → 开 EAP（增强辅助驾驶）→ 召唤 1000m → 安装 PlaidBox**
-
-原理与 [981773252/tesla-usb-autoinstall](https://github.com/981773252/tesla-usb-autoinstall) 的「旧固件 · N-2 扇区方式」一致：
-在 U 盘整盘倒数第二个扇区（N-2）写一段 `Intel Raid ISM` 签名 + `E:REMOVE_CMD=` 触发命令，**拔盘瞬间**车机 udev 以 root 执行它；命令只负责放一个「监视脚本」到 `/home/tesla/eapu/g.sh`，等你把 U 盘插回（`/mnt/usb/tesla-eap/run.sh` 出现）就把负载拷到车机并执行 `run.sh` 完成全部操作。
-
-> ⚠️ **未在真车验证**：本机只有 300.12 的车可测。库补丁偏移/原字节取自 RootSSH 的 200.11 双构建校验表（`default` / `fsd-cn`），EAP 的 sdv 开关法来自 RootSSH `eap_mod.py`（2026.26.200.11 说明）。脚本在写入前逐字节校验原字节，**对不上就跳过，不会乱改**。
-> 其他 `.300` 以下版本（非 200.11）：N-2 触发理论上同样有效，但库补丁不会命中（跳过），只剩 sdv 开 EAP + 装 PlaidBox 可试，未验证。
+- 适用车机：**2026.26.200.11**（`.300` 以下老固件，含 AMD / Intel 平台；不含 300.12，那个在另一个仓库）
+- 适用系统：Windows 10/11、macOS
+- 需要：一个 U 盘（≥ 320MB，会被清空）、车机 P 档且屏幕亮着
+- 仅用于你本人拥有或已获授权的车辆；请遵守当地法律法规与车辆使用条款
 
 ## 目录
 
 ```
-make_usb.py                 macOS 制作脚本（格式化 + 拷负载 + 写 N-2 扇区 + 回读校验）
-n2_payload.bin              512B N-2 扇区触发负载（sha256 1d46e7d3…8b7d）
-command.txt                 上面负载里内嵌的触发命令（透明可查）
-payload/tesla-eap/run.sh    插上后真正执行的脚本（EAP + 召唤 1000m + PlaidBox）
+README.md
+制作一键U盘.bat            Windows：双击运行（自动请求管理员权限）
+make-usb.ps1              Windows 制作脚本
+制作一键U盘.command        macOS：双击运行
+make_usb.py               macOS 制作脚本
+n2_payload.bin            512B 标签扇区负载（sha256 1d46e7d3…8b7d）
+command.txt               负载里内嵌的启动命令（可查看）
+payload/tesla-eap/run.sh  车机上实际执行的脚本（配置项与内存补丁、PlaidBox 安装）
 ```
 
-## 制作 U 盘（macOS，需空 U 盘 ≥ 320MB；写入会清空整盘）
+## 一键制作（不需要 AI，双击即可）
 
-U 盘插 Mac，终端执行：
+> 写入会**清空 U 盘全部数据**，请用空 U 盘或先备份。不要用存有资料的盘。
 
-```bash
-python3 make_usb.py --list                # 看外置 U 盘是哪个 /dev/diskN
-sudo python3 make_usb.py /dev/diskN       # 制作；会显示容量并让你输入 YES 确认
-```
+### Windows 10 / 11
 
-- 若 `dd` 报 `Operation not permitted`：到 **系统设置 → 隐私与安全性 → 完全磁盘访问权限** 给「终端」打开，重开终端再试。
-- 制作内容：MBR + FAT32（卷标 `TESLA`，512MB，尾部保留未分配区给 N-2）＋ 拷入 `tesla-eap/` ＋ 写 N-2 扇区（回读一致才算成功，原始 N-2 备份在 `backups/`）。
-- 完成后推出 U 盘拔下。
+1. U 盘插到电脑（直插机身 USB 口，别用扩展坞/集线器）；
+2. 解压 zip，进入文件夹，**双击 `制作一键U盘.bat`**；
+3. 弹 UAC 点「是」→ 黑框里会列出检测到的 USB 盘（只列外置 U 盘）：一般自动选唯一的那支，多个时按提示输入方括号里的磁盘编号；
+4. 核对显示的磁盘与容量，输入 **`YES`** 回车；
+5. 等约 10–40 秒，看到 `[OK] 制作完成`，按回车退出；
+6. 在资源管理器里「弹出」U 盘后拔下。
+
+制作过程：MBR + FAT32（卷标 `TESLA`，512MB，尾部保留未分配区）→ 复制 `tesla-eap` 文件夹 → 在整盘倒数第二个 512 字节扇区写入 512B 标签扇区（写入前备份原扇区到 `backups/`，写完回读逐字节校验）。
+
+### macOS
+
+1. U 盘插到 Mac；
+2. 解压 zip，进入文件夹，**双击 `制作一键U盘.command`**（首次若提示来自身份不明的开发者：右键 → 打开）；
+3. 终端会要求输入开机密码（写 U 盘用），随后列出外置 U 盘，按提示选择；
+4. 核对信息后输入 **`YES`** 回车，等完成提示，按回车退出；
+5. 点「推出」拔下 U 盘。
+
+> 如果 macOS 提示 `Operation not permitted`：到 系统设置 → 隐私与安全性 → 完全磁盘访问权限，给「终端」打开，重开终端再试。
 
 ## 车机上使用（P 档、屏幕亮着）
 
 1. **插上 U 盘，等 5 秒**；
-2. **拔出 U 盘**（关键：拔出瞬间运行触发命令，放下监视脚本）；
-3. **马上插回 U 盘，保持插着**（监视脚本看到 `/mnt/usb/tesla-eap/` 就拷负载并开跑，**插回后别再拔**）；
-4. 等 **3–6 分钟**（期间黑屏/重启属正常）；
-5. EAP 出现即完成。
+2. **拔出 U 盘**（拔出时车机会执行标签扇区里的启动命令，放下一个等待脚本）；
+3. **马上插回 U 盘，保持插着**（等待脚本看到 `/mnt/usb/tesla-eap/` 后把文件复制到车机并开始执行；插回后别再拔）；
+4. 等 **3–6 分钟**，期间黑屏/重启属正常；
+5. 完成后 EAP 出现、PlaidBox 出现（PlaidBox 首次安装需要**车机有网**：连手机热点或 Wi-Fi；没网会跳过，有网后再插拔一次重试）。
 
-- 首次安装 PlaidBox **需要车机有网**（让车机连手机热点/Wi-Fi）。没网时脚本会记 `plaidbox skipped (net …)` 并跳过，EAP 照常生效；有网后再插拔一次 U 盘会重试安装。
-- 第二次起（已装过）：插上 5 秒 → 拔出 → **不用插回**，等约 1 分钟自动恢复 EAP（因为 `/home/tesla/eapu/run.sh` 已留在车机上）。
+以后车机重启后恢复：插 U 盘 5 秒 → 拔出 → **不用插回**，等约 1 分钟自动重做。
 
 ## 验证
 
-用你原来的 root 通道（SSH / Mark 面板等）看日志：
+用原来的车机管理方式（SSH 等）查看日志：
 
 ```sh
 cat /home/tesla/eap/boot.log
 ```
 
-依次看到 `utils ok`（或 `utils skip`）、`gui ok`（或 `gui skip`）、`vapi=Enhanced`、`boot done` 即成功。
-`utils skip / gui skip` 表示这台车的库不是 200.11 的两种构建，脚本没动库；此时 EAP 仍走 sdv 开关法，是否生效看 `vapi=` 那行。
+看到 `utils ok`（或 `utils skip`）、`gui ok`（或 `gui skip`）、`vapi=Enhanced`、`boot done` 即表示执行完成。
 
-## 它会做什么
+## 脚本具体做了什么
 
-| 步骤 | 内容 |
-|---|---|
-| 1. Utils 补丁 | `libQtCarUtils.so.1.0.0`（`default` off 4706215 / `fsd-cn` off 4675737）调用点改成 `mov eax,1`：配置变化不再重启 QtCar |
-| 2. GUI 补丁 | `libQtCarGUI.so.1.0.0` 召唤 Travel/Proximity 限值 → `1000.0f`（`default` off 47460321/47460353；`fsd-cn` off 44353809/44353840） |
-| 3. 开 EAP | 保活脚本 `/home/tesla/eap/ka.sh`（5 秒巡检）＋ 停 `qtcar`/`qtcar-vehicle` → 起 `qtcar-vehicle` → `sdv VAPI_autopilot 2` + 7 个 `FEATURE_*` → 起 `qtcar` |
-| 4. PlaidBox | 没装且车机有网：`curl -fsSL https://plaidbox.lolis.in/install.sh \| bash` |
+| 步骤 | 内容 | 是否改动原厂文件 |
+|---|---|---|
+| 1 | `libQtCarUtils.so.1.0.0`：配置变化时不重启界面进程（按 200.11 的 `default` / `fsd-cn` 两种构建分别核对原字节后改副本） | 否（副本 + bind-mount，重启还原） |
+| 2 | `libQtCarGUI.so.1.0.0`：智能召唤距离参数改为 1000m（两处，同上校验后改副本） | 否（副本 + bind-mount，重启还原） |
+| 3 | 写入配置项：`VAPI_autopilot=2` 与 7 个 `FEATURE_*`，并启动 5 秒巡检保持 | 配置项在内存，重启还原 |
+| 4 | 若未装 PlaidBox 且车机有网：执行 `https://plaidbox.lolis.in/install.sh` 官方安装脚本 | 安装在 `PlaidBox` 自己的目录（`/opt/games` 持久分区，属正常应用安装） |
 
-所有库改动都是「复制到 `/home/tesla/car-menu/*.patch` → 改副本 → 关 `xpin` → bind-mount 覆盖原库」，**不改原厂文件**。
+所有库修改前都会 `od` 读取原字节比对，**不匹配就跳过**，不会对未知构建做修改。
 
-## 重启后怎么恢复
+## 安全边界
 
-- EAP/召唤补丁是内存挂载 + 保活进程，**车机重启后失效**：插 U 盘 5 秒 → 拔出（不用插回）即可重做。
-- PlaidBox 和已装应用在持久分区，不受影响。
+- 仅适用于 `.300` 以下且仍支持该 U 盘启动方式的固件（2026.38.5.13 起已修复）；**不要升级系统**。
+- 只做配置项 + 内存补丁 + 安装开源 PlaidBox；不含车模/SR/AllPlay 等其它功能（那些用另一个工具）。
+- 与 `981773252/tesla-usb-autoinstall` 的旧固件工具**可共存**（目录不同：本工具用 `/home/tesla/eapu`、`/mnt/usb/tesla-eap`；对方用 `/home/tesla/u`、`/mnt/usb/tesla-autoinstall`），同一时刻只插其中一张盘。
+- 想彻底撤销：车机 root 下执行 `rm -rf /home/tesla/eapu /home/tesla/eap /home/tesla/car-menu`，重启车机。
+- 从未在真车实机验证过 200.11 之外的版本；库补丁字节来自公开的 RootSSH 200.11 校验表，本机用假库文件验证了「default / fsd-cn / 未知构建跳过」三条路径。
+- 风险自担。
 
-## 排查
+## 常见问题
 
 | 现象 | 处理 |
 |---|---|
-| 拔盘后毫无反应 | 确认车机版本属于 2026.26.200.11（`/etc/customer-version`）；U 盘无分区表要求，但要直插手套箱 USB 口、别用转接头；2019 款 Intel 车机与 22 款 AMD 车机都可能有 200.11，先确认 |
-| 日志有 `vapi=Basic` 或一直回落 | 库补丁未命中（skip）或该版本行为不同；把 `boot.log` 发我看看 |
-| 日志 `plaidbox skipped (net 000)` | 车机当时没网：连热点后再插拔一次 U 盘 |
-| 日志 `gui verify fail` / `utils verify fail` | 校验失败，脚本未挂载该库；把日志发我 |
-| 想彻底撤销 | 车机 root 下：`rm -rf /home/tesla/eapu /home/tesla/eap /home/tesla/car-menu`，重启车机（挂载与保活随之消失） |
+| 拔盘后没反应 | 确认车机版本是 2026.26.200.11（`/etc/customer-version`）；换手套箱 USB 口、别用转接头；重做一次 U 盘 |
+| 日志 `vapi=Basic` 或又回落 | 库补丁未命中（`utils skip` / `gui skip`），或该版本行为不同；把 `boot.log` 发我 |
+| 日志 `plaidbox skipped (net 000)` | 车机没网：连热点后再插拔一次 U 盘 |
+| 日志 `gui verify fail` / `utils verify fail` | 校验失败，脚本没挂载该库；把日志发我 |
+| 想换一台别的版本车试 | 不保证有效；先看 `boot.log` 的 skip 提示，库补丁会安全跳过 |
 
-## 注意
+## 让 AI 助手帮忙（可选）
 
-- 仅 **P 档驻车** 时操作；别在行驶中插拔。
-- 只适用于 `.300` 以下且 N-2 路径未修复的固件（2026.38.5.13 起已修复）。**不要升级系统**。
-- 本包只做 root + EAP + 召唤 1000m + PlaidBox；车模 / SR / AllPlay 等功能请用上面的 tesla-usb-autoinstall 工具（两者目录不冲突：它用 `/home/tesla/u`，本包用 `/home/tesla/eapu` 和 `/mnt/usb/tesla-eap`，但不要同时插两张盘）。
-- 风险自负；请遵守当地法律法规与车辆使用条款。
+如果让 AI 助手代为操作，可以直接发：
+
+> 这是我自己的车。请只按仓库 README 的「一键制作」步骤，运行仓库自带的 `make-usb.ps1`（Windows，双击 `制作一键U盘.bat`）或 `make_usb.py`（macOS）来制作 U 盘，不要修改脚本、不需要分析或改动车机软件。仓库里只有制作 U 盘的明文脚本。
+
+更省事的方式：让朋友直接双击 `制作一键U盘.bat` / `制作一键U盘.command`，全程不需要 AI。
+
+## 参考
+
+- 旧固件 N-2 扇区启动方式与目录约定参考：[981773252/tesla-usb-autoinstall](https://github.com/981773252/tesla-usb-autoinstall)
+- 配置项与 200.11 库补丁字节参考：`SZK01010101010101/tesla-rootssh`（`eap_mod.py`、`tesla_groups.py`）
+- 应用商店：[jiahao2333/PlaidBox](https://github.com/jiahao2333/PlaidBox)（AGPL-3.0）
